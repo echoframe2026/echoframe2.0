@@ -1,191 +1,736 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Echoframe</title>
-
-<style>
-body {
-    margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont;
-    background: linear-gradient(135deg, #667eea, #764ba2);
-    color: white;
-    text-align: center;
-    overflow: hidden;
-}
-
-.container {
-    padding: 30px;
-}
-
-.screen {
-    display: none;
-    animation: fadeIn 0.6s ease;
-}
-
-.active {
-    display: block;
-}
-
-@keyframes fadeIn {
-    from {opacity: 0; transform: translateY(20px);}
-    to {opacity: 1; transform: translateY(0);}
-}
-
-h1 {
-    font-size: 28px;
-}
-
-.mood-btn {
-    width: 80px;
-    height: 80px;
-    border-radius: 50%;
-    border: none;
-    margin: 15px;
-    transition: 0.3s;
-}
-
-.mood-btn:hover {
-    transform: scale(1.2);
-}
-
-canvas {
-    background: white;
-    border-radius: 15px;
-    width: 90%;
-    height: 220px;
-}
-
-.button {
-    padding: 12px 25px;
-    border-radius: 20px;
-    border: none;
-    margin-top: 20px;
-    font-size: 16px;
-}
-
-.ai-box {
-    background: rgba(255,255,255,0.2);
-    padding: 15px;
-    border-radius: 15px;
-    margin-top: 20px;
-    backdrop-filter: blur(10px);
-}
-
-.light {
-    font-size: 70px;
-    margin-top: 20px;
-}
-</style>
-
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Echoframe</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- PWA -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#000000">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="Echoframe">
+    <link rel="apple-touch-icon" href="assets/icon.png">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3B82F6',
+                        happy: '#FBBF24',
+                        calm: '#60A5FA',
+                        sad: '#9CA3AF',
+                        stressed: '#F87171',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    animation: {
+                        'float': 'float 6s ease-in-out infinite',
+                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-20px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .text-shadow {
+                text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            }
+            .text-shadow-lg {
+                text-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            }
+            .bg-glass {
+                background: rgba(255, 255, 255, 0.1);
+                backdrop-filter: blur(10px);
+                -webkit-backdrop-filter: blur(10px);
+            }
+            .border-glass {
+                border: 1px solid rgba(255, 255, 255, 0.2);
+            }
+            .star {
+                position: absolute;
+                background-color: white;
+                border-radius: 50%;
+                animation: twinkle var(--duration) ease-in-out infinite;
+            }
+            @keyframes twinkle {
+                0%, 100% { opacity: 0.2; }
+                50% { opacity: 1; }
+            }
+            .particle {
+                position: absolute;
+                border-radius: 50%;
+                background: radial-gradient(circle, rgba(255,255,255,0.8) 0%, rgba(255,255,255,0) 70%);
+                animation: float var(--duration) ease-in-out infinite;
+            }
+            .emotion-btn {
+                transition: all 0.3s ease;
+            }
+            .emotion-btn:hover {
+                transform: scale(1.1);
+                box-shadow: 0 0 20px var(--color);
+            }
+            .canvas-container {
+                touch-action: none;
+            }
+            .fade-in {
+                animation: fadeIn 1s ease-in-out;
+            }
+            @keyframes fadeIn {
+                from { opacity: 0; }
+                to { opacity: 1; }
+            }
+            .fade-out {
+                animation: fadeOut 1s ease-in-out;
+            }
+            @keyframes fadeOut {
+                from { opacity: 1; }
+                to { opacity: 0; }
+            }
+            .breathing {
+                animation: breathing 4s ease-in-out infinite;
+            }
+            @keyframes breathing {
+                0%, 100% { transform: scale(1); opacity: 0.7; }
+                50% { transform: scale(1.05); opacity: 1; }
+            }
+        }
+    </style>
 </head>
-
-<body>
-
-<div class="container">
-
-<!-- Step 1 -->
-<div class="screen active" id="step1">
-    <h1>How do you feel?</h1>
-
-    <button class="mood-btn" style="background:#FFD93D" onclick="nextStep('happy')"></button>
-    <button class="mood-btn" style="background:#6C8EF5" onclick="nextStep('sad')"></button>
-    <button class="mood-btn" style="background:#999" onclick="nextStep('stress')"></button>
-
-    <p>Tap a color to express emotion</p>
-</div>
-
-<!-- Step 2 -->
-<div class="screen" id="step2">
-    <h1>Express it visually</h1>
-
-    <canvas id="canvas"></canvas>
-
-    <button class="button" onclick="nextStep()">Continue</button>
-</div>
-
-<!-- Step 3 -->
-<div class="screen" id="step3">
-    <h1>Your Emotional State</h1>
-
-    <div id="light" class="light">🟢</div>
-
-    <div class="ai-box" id="aiText">
-        AI is thinking...
+<body class="bg-black overflow-hidden h-screen w-screen">
+    <!-- Loading Screen -->
+    <div id="loading-screen" class="fixed inset-0 bg-black z-50 flex flex-col items-center justify-center">
+        <div id="logo" class="opacity-0">
+            <img src="https://p3-flow-imagex-sign.byteimg.com/tos-cn-i-a9rns2rl98/rc/pc/super_tool/da05464b726e42f6a6273344f78ce0f1~tplv-a9rns2rl98-image.image?lk3s=8e244e95&rcl=20260329214910F01635AF198DF08CB9FF&rrcfp=f06b921b&x-expires=1777384290&x-signature=7s%2Fji2ZSIUv2KM0ZIMM%2FN4rAPbU%3D" alt="Echoframe Logo" class="w-40 h-40">
+        </div>
     </div>
 
-    <button class="button" onclick="restart()">Restart</button>
-</div>
+    <!-- Main App Container -->
+    <div id="app" class="hidden h-screen w-screen relative overflow-hidden">
+        <!-- Dynamic Background Elements -->
+        <div id="stars-container" class="absolute inset-0"></div>
+        <div id="particles-container" class="absolute inset-0"></div>
+        <div id="forest-overlay" class="absolute inset-0 bg-gradient-to-b from-transparent to-black opacity-30"></div>
+        
+        <!-- Emotion Selection -->
+        <div class="absolute top-8 left-0 right-0 flex justify-center z-10">
+            <div class="flex space-x-4 px-4 py-2 bg-glass border-glass rounded-full">
+                <button class="emotion-btn w-10 h-10 rounded-full bg-happy" data-emotion="happy" style="--color: #FBBF24;"></button>
+                <button class="emotion-btn w-10 h-10 rounded-full bg-calm" data-emotion="calm" style="--color: #60A5FA;"></button>
+                <button class="emotion-btn w-10 h-10 rounded-full bg-sad" data-emotion="sad" style="--color: #9CA3AF;"></button>
+                <button class="emotion-btn w-10 h-10 rounded-full bg-stressed" data-emotion="stressed" style="--color: #F87171;"></button>
+            </div>
+        </div>
+        
+        <!-- Canvas Container -->
+        <div class="absolute inset-0 flex items-center justify-center z-0">
+            <div class="canvas-container w-full h-full max-w-4xl mx-auto">
+                <canvas id="main-canvas" class="w-full h-full"></canvas>
+            </div>
+        </div>
+        
+        <!-- Toolbar -->
+        <div class="absolute bottom-8 left-0 right-0 flex justify-center z-10">
+            <div class="flex space-x-6 px-6 py-3 bg-glass border-glass rounded-full">
+                <button id="clear-btn" class="text-white text-xl opacity-80 hover:opacity-100 transition-opacity">
+                    <i class="fa fa-eraser"></i>
+                </button>
+                <button id="save-btn" class="text-white text-xl opacity-80 hover:opacity-100 transition-opacity">
+                    <i class="fa fa-download"></i>
+                </button>
+                <button id="gallery-btn" class="text-white text-xl opacity-80 hover:opacity-100 transition-opacity">
+                    <i class="fa fa-th"></i>
+                </button>
+            </div>
+        </div>
+    </div>
 
-</div>
+    <!-- Gallery Modal -->
+    <div id="gallery-modal" class="fixed inset-0 bg-black bg-opacity-90 z-50 hidden">
+        <div class="absolute top-6 right-6 z-10">
+            <button id="close-gallery" class="text-white text-2xl opacity-80 hover:opacity-100 transition-opacity">
+                <i class="fa fa-times"></i>
+            </button>
+        </div>
+        <div class="h-full w-full p-4 overflow-y-auto">
+            <h2 class="text-white text-2xl font-light mb-6 text-center">Global Canvas</h2>
+            <div id="gallery-container" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                <!-- Gallery items will be dynamically added here -->
+            </div>
+        </div>
+    </div>
 
-<script>
-let mood = "happy";
+    <!-- Artwork Detail Modal -->
+    <div id="artwork-modal" class="fixed inset-0 bg-black bg-opacity-95 z-50 hidden">
+        <div class="absolute top-6 right-6 z-10">
+            <button id="close-artwork" class="text-white text-2xl opacity-80 hover:opacity-100 transition-opacity">
+                <i class="fa fa-times"></i>
+            </button>
+        </div>
+        <div class="h-full w-full flex flex-col items-center justify-center p-4">
+            <div class="max-w-3xl w-full">
+                <img id="artwork-image" class="w-full h-auto max-h-[70vh] object-contain" src="" alt="Artwork">
+                <div class="mt-4 flex justify-between items-center">
+                    <div class="text-white text-sm opacity-70">
+                        <span id="artwork-date"></span>
+                    </div>
+                    <div class="flex items-center">
+                        <button id="like-btn" class="text-white text-xl mr-4">
+                            <i class="fa fa-heart-o"></i>
+                        </button>
+                        <span id="like-count" class="text-white">0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 
-function nextStep(selectedMood) {
-    if (selectedMood) mood = selectedMood;
+    <script>
+        // DOM Elements
+        const loadingScreen = document.getElementById('loading-screen');
+        const logo = document.getElementById('logo');
+        const app = document.getElementById('app');
+        const starsContainer = document.getElementById('stars-container');
+        const particlesContainer = document.getElementById('particles-container');
+        const forestOverlay = document.getElementById('forest-overlay');
+        const mainCanvas = document.getElementById('main-canvas');
+        const ctx = mainCanvas.getContext('2d');
+        const emotionBtns = document.querySelectorAll('.emotion-btn');
+        const clearBtn = document.getElementById('clear-btn');
+        const saveBtn = document.getElementById('save-btn');
+        const galleryBtn = document.getElementById('gallery-btn');
+        const galleryModal = document.getElementById('gallery-modal');
+        const closeGalleryBtn = document.getElementById('close-gallery');
+        const galleryContainer = document.getElementById('gallery-container');
+        const artworkModal = document.getElementById('artwork-modal');
+        const closeArtworkBtn = document.getElementById('close-artwork');
+        const artworkImage = document.getElementById('artwork-image');
+        const artworkDate = document.getElementById('artwork-date');
+        const likeBtn = document.getElementById('like-btn');
+        const likeCount = document.getElementById('like-count');
 
-    document.querySelector('.active').classList.remove('active');
+        // App State
+        let currentEmotion = 'calm';
+        let isDrawing = false;
+        let lastX = 0;
+        let lastY = 0;
+        let currentArtworkId = null;
+        let particles = [];
+        let stars = [];
 
-    if (!document.getElementById('step2').classList.contains('active') && selectedMood) {
-        document.getElementById('step2').classList.add('active');
-    } else {
-        document.getElementById('step3').classList.add('active');
-        updateLight();
-        simulateAI();
-    }
-}
+        // Canvas Settings
+        let brushSize = 5;
+        let brushColor = '#ffffff';
 
-function restart() {
-    location.reload();
-}
-
-function updateLight() {
-    let light = document.getElementById("light");
-
-    if (mood === "happy") light.innerHTML = "🟢";
-    if (mood === "stress") light.innerHTML = "🟡";
-    if (mood === "sad") light.innerHTML = "🔴";
-}
-
-function simulateAI() {
-    let text = document.getElementById("aiText");
-
-    setTimeout(() => {
-        if (mood === "happy") {
-            text.innerHTML = "It’s great to see your positive energy today 🌿";
+        // Initialize App
+        function initApp() {
+            // Show loading screen
+            setTimeout(() => {
+                logo.classList.add('fade-in');
+                logo.style.opacity = '1';
+                
+                setTimeout(() => {
+                    logo.classList.remove('fade-in');
+                    logo.classList.add('fade-out');
+                    
+                    setTimeout(() => {
+                        loadingScreen.classList.add('fade-out');
+                        setTimeout(() => {
+                            loadingScreen.style.display = 'none';
+                            app.classList.remove('hidden');
+                            initCanvas();
+                            createStars();
+                            createParticles();
+                            loadGallery();
+                            setupEventListeners();
+                        }, 1000);
+                    }, 1000);
+                }, 2000);
+            }, 100);
         }
-        if (mood === "stress") {
-            text.innerHTML = "You seem a bit overwhelmed. Try taking a short breath.";
+
+        // Initialize Canvas
+        function initCanvas() {
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+            
+            // Set initial canvas style based on emotion
+            updateCanvasForEmotion(currentEmotion);
         }
-        if (mood === "sad") {
-            text.innerHTML = "It’s okay to feel this way. You’re not alone.";
+
+        // Resize Canvas
+        function resizeCanvas() {
+            const container = mainCanvas.parentElement;
+            mainCanvas.width = container.offsetWidth;
+            mainCanvas.height = container.offsetHeight;
+            
+            // Redraw background effect
+            drawBackground();
         }
-    }, 1200);
-}
 
-// Drawing
-let canvas = document.getElementById("canvas");
-let ctx = canvas.getContext("2d");
+        // Create Stars
+        function createStars() {
+            starsContainer.innerHTML = '';
+            const starCount = 100;
+            
+            for (let i = 0; i < starCount; i++) {
+                const star = document.createElement('div');
+                star.classList.add('star');
+                
+                // Random position
+                const x = Math.random() * 100;
+                const y = Math.random() * 100;
+                
+                // Random size
+                const size = Math.random() * 2;
+                
+                // Random twinkle duration
+                const duration = 2 + Math.random() * 3;
+                
+                star.style.left = `${x}%`;
+                star.style.top = `${y}%`;
+                star.style.width = `${size}px`;
+                star.style.height = `${size}px`;
+                star.style.setProperty('--duration', `${duration}s`);
+                star.style.animationDelay = `${Math.random() * duration}s`;
+                
+                starsContainer.appendChild(star);
+            }
+        }
 
-canvas.width = window.innerWidth * 0.9;
-canvas.height = 220;
+        // Create Particles
+        function createParticles() {
+            particlesContainer.innerHTML = '';
+            const particleCount = 20;
+            
+            for (let i = 0; i < particleCount; i++) {
+                const particle = document.createElement('div');
+                particle.classList.add('particle');
+                
+                // Random position
+                const x = Math.random() * 100;
+                const y = Math.random() * 100;
+                
+                // Random size
+                const size = 50 + Math.random() * 150;
+                
+                // Random float duration
+                const duration = 10 + Math.random() * 20;
+                
+                particle.style.left = `${x}%`;
+                particle.style.top = `${y}%`;
+                particle.style.width = `${size}px`;
+                particle.style.height = `${size}px`;
+                particle.style.setProperty('--duration', `${duration}s`);
+                particle.style.animationDelay = `${Math.random() * duration}s`;
+                
+                particlesContainer.appendChild(particle);
+            }
+        }
 
-let drawing = false;
+        // Update Canvas for Emotion
+        function updateCanvasForEmotion(emotion) {
+            currentEmotion = emotion;
+            
+            // Update brush color based on emotion
+            switch(emotion) {
+                case 'happy':
+                    brushColor = '#FBBF24';
+                    updateBackground('happy');
+                    break;
+                case 'calm':
+                    brushColor = '#60A5FA';
+                    updateBackground('calm');
+                    break;
+                case 'sad':
+                    brushColor = '#9CA3AF';
+                    updateBackground('sad');
+                    break;
+                case 'stressed':
+                    brushColor = '#F87171';
+                    updateBackground('stressed');
+                    break;
+            }
+            
+            // Redraw background
+            drawBackground();
+        }
 
-canvas.addEventListener("touchstart", () => drawing = true);
-canvas.addEventListener("touchend", () => drawing = false);
-canvas.addEventListener("touchmove", drawTouch);
+        // Update Background based on Emotion
+        function updateBackground(emotion) {
+            const root = document.documentElement;
+            
+            switch(emotion) {
+                case 'happy':
+                    // Bright, sunny atmosphere
+                    root.style.setProperty('--bg-gradient', 'linear-gradient(to bottom, #FFD700 0%, #FFA500 100%)');
+                    root.style.setProperty('--forest-opacity', '0.4');
+                    root.style.setProperty('--particles-color', 'rgba(255, 215, 0, 0.3)');
+                    break;
+                case 'calm':
+                    // Calm, peaceful atmosphere
+                    root.style.setProperty('--bg-gradient', 'linear-gradient(to bottom, #1E3A8A 0%, #3B82F6 100%)');
+                    root.style.setProperty('--forest-opacity', '0.3');
+                    root.style.setProperty('--particles-color', 'rgba(96, 165, 250, 0.3)');
+                    break;
+                case 'sad':
+                    // Gloomy, rainy atmosphere
+                    root.style.setProperty('--bg-gradient', 'linear-gradient(to bottom, #4B5563 0%, #1F2937 100%)');
+                    root.style.setProperty('--forest-opacity', '0.6');
+                    root.style.setProperty('--particles-color', 'rgba(156, 163, 175, 0.3)');
+                    break;
+                case 'stressed':
+                    // Intense, heated atmosphere
+                    root.style.setProperty('--bg-gradient', 'linear-gradient(to bottom, #991B1B 0%, #DC2626 100%)');
+                    root.style.setProperty('--forest-opacity', '0.5');
+                    root.style.setProperty('--particles-color', 'rgba(248, 113, 113, 0.3)');
+                    break;
+            }
+            
+            // Apply the new background
+            document.body.style.background = 'var(--bg-gradient)';
+            forestOverlay.style.opacity = 'var(--forest-opacity)';
+            
+            // Update particles color
+            const particles = document.querySelectorAll('.particle');
+            particles.forEach(particle => {
+                particle.style.background = 'radial-gradient(circle, var(--particles-color) 0%, rgba(255,255,255,0) 70%)';
+            });
+        }
 
-function drawTouch(e) {
-    if (!drawing) return;
-    let rect = canvas.getBoundingClientRect();
-    let x = e.touches[0].clientX - rect.left;
-    let y = e.touches[0].clientY - rect.top;
-    ctx.fillRect(x, y, 4, 4);
-}
-</script>
+        // Draw Background
+        function drawBackground() {
+            ctx.clearRect(0, 0, mainCanvas.width, mainCanvas.height);
+            
+            // Add subtle texture based on emotion
+            switch(currentEmotion) {
+                case 'happy':
+                    // Sun rays effect
+                    for (let i = 0; i < 10; i++) {
+                        ctx.beginPath();
+                        ctx.moveTo(mainCanvas.width / 2, mainCanvas.height / 2);
+                        ctx.lineTo(
+                            mainCanvas.width / 2 + Math.cos(i * Math.PI / 5) * mainCanvas.width,
+                            mainCanvas.height / 2 + Math.sin(i * Math.PI / 5) * mainCanvas.height
+                        );
+                        ctx.strokeStyle = 'rgba(255, 215, 0, 0.1)';
+                        ctx.lineWidth = 20;
+                        ctx.stroke();
+                    }
+                    break;
+                case 'sad':
+                    // Rain effect
+                    for (let i = 0; i < 100; i++) {
+                        const x = Math.random() * mainCanvas.width;
+                        const y = Math.random() * mainCanvas.height;
+                        const length = 5 + Math.random() * 10;
+                        
+                        ctx.beginPath();
+                        ctx.moveTo(x, y);
+                        ctx.lineTo(x + 2, y + length);
+                        ctx.strokeStyle = 'rgba(156, 163, 175, 0.3)';
+                        ctx.lineWidth = 1;
+                        ctx.stroke();
+                    }
+                    break;
+                case 'stressed':
+                    // Heat waves effect
+                    for (let i = 0; i < 5; i++) {
+                        ctx.beginPath();
+                        ctx.arc(
+                            mainCanvas.width / 2 + (Math.random() - 0.5) * 200,
+                            mainCanvas.height / 2 + (Math.random() - 0.5) * 200,
+                            50 + Math.random() * 100,
+                            0,
+                            Math.PI * 2
+                        );
+                        ctx.fillStyle = 'rgba(248, 113, 113, 0.1)';
+                        ctx.fill();
+                    }
+                    break;
+            }
+        }
 
+        // Start Drawing
+        function startDrawing(e) {
+            isDrawing = true;
+            
+            // Get position based on input type
+            const pos = getPosition(e);
+            [lastX, lastY] = [pos.x, pos.y];
+        }
+
+        // Draw
+        function draw(e) {
+            if (!isDrawing) return;
+            
+            const pos = getPosition(e);
+            
+            // Create smooth line
+            ctx.beginPath();
+            ctx.moveTo(lastX, lastY);
+            ctx.lineTo(pos.x, pos.y);
+            ctx.strokeStyle = brushColor;
+            ctx.lineWidth = brushSize;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+            
+            [lastX, lastY] = [pos.x, pos.y];
+        }
+
+        // Stop Drawing
+        function stopDrawing() {
+            isDrawing = false;
+        }
+
+        // Get Position from Event
+        function getPosition(e) {
+            let x, y;
+            
+            if (e.type.includes('touch')) {
+                // For touch events
+                const touch = e.touches[0];
+                const rect = mainCanvas.getBoundingClientRect();
+                x = touch.clientX - rect.left;
+                y = touch.clientY - rect.top;
+            } else {
+                // For mouse events
+                const rect = mainCanvas.getBoundingClientRect();
+                x = e.clientX - rect.left;
+                y = e.clientY - rect.top;
+            }
+            
+            return { x, y };
+        }
+
+        // Clear Canvas
+        function clearCanvas() {
+            ctx.clearRect(0, 0, mainCanvas.width, mainCanvas.height);
+            drawBackground();
+        }
+
+        // Save Artwork
+        function saveArtwork() {
+            const dataUrl = mainCanvas.toDataURL('image/png');
+            const id = Date.now().toString();
+            const timestamp = new Date().toISOString();
+            
+            const artwork = {
+                id,
+                dataUrl,
+                emotion: currentEmotion,
+                timestamp,
+                likes: 0
+            };
+            
+            // Save to localStorage
+            const artworks = JSON.parse(localStorage.getItem('echoframe-artworks') || '[]');
+            artworks.push(artwork);
+            localStorage.setItem('echoframe-artworks', JSON.stringify(artworks));
+            
+            // Add to gallery
+            addArtworkToGallery(artwork);
+            
+            // Show feedback
+            showFeedback('Artwork saved');
+        }
+
+        // Load Gallery
+        function loadGallery() {
+            galleryContainer.innerHTML = '';
+            
+            const artworks = JSON.parse(localStorage.getItem('echoframe-artworks') || '[]');
+            
+            if (artworks.length === 0) {
+                const emptyMessage = document.createElement('div');
+                emptyMessage.className = 'col-span-full text-white text-center py-8 opacity-70';
+                emptyMessage.textContent = 'No artworks yet. Create something beautiful!';
+                galleryContainer.appendChild(emptyMessage);
+                return;
+            }
+            
+            // Sort by timestamp (newest first)
+            artworks.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+            
+            artworks.forEach(artwork => {
+                addArtworkToGallery(artwork);
+            });
+        }
+
+        // Add Artwork to Gallery
+        function addArtworkToGallery(artwork) {
+            const artworkEl = document.createElement('div');
+            artworkEl.className = 'bg-glass border-glass rounded-lg overflow-hidden cursor-pointer transform transition-transform hover:scale-105';
+            artworkEl.innerHTML = `
+                <div class="aspect-square overflow-hidden">
+                    <img src="${artwork.dataUrl}" alt="Artwork" class="w-full h-full object-cover">
+                </div>
+                <div class="p-3 flex justify-between items-center">
+                    <div class="w-3 h-3 rounded-full bg-${artwork.emotion}"></div>
+                    <div class="flex items-center">
+                        <i class="fa fa-heart text-white opacity-70 mr-1"></i>
+                        <span class="text-white text-sm opacity-70">${artwork.likes}</span>
+                    </div>
+                </div>
+            `;
+            
+            artworkEl.addEventListener('click', () => openArtworkDetail(artwork));
+            galleryContainer.prepend(artworkEl);
+        }
+
+        // Open Artwork Detail
+        function openArtworkDetail(artwork) {
+            currentArtworkId = artwork.id;
+            artworkImage.src = artwork.dataUrl;
+            
+            const date = new Date(artwork.timestamp);
+            artworkDate.textContent = date.toLocaleDateString();
+            
+            likeCount.textContent = artwork.likes;
+            
+            // Update like button state
+            const artworks = JSON.parse(localStorage.getItem('echoframe-artworks') || '[]');
+            const likedArtwork = artworks.find(a => a.id === artwork.id);
+            
+            if (likedArtwork && likedArtwork.userLiked) {
+                likeBtn.innerHTML = '<i class="fa fa-heart text-red-500"></i>';
+            } else {
+                likeBtn.innerHTML = '<i class="fa fa-heart-o"></i>';
+            }
+            
+            artworkModal.classList.remove('hidden');
+        }
+
+        // Like Artwork
+        function likeArtwork() {
+            const artworks = JSON.parse(localStorage.getItem('echoframe-artworks') || '[]');
+            const index = artworks.findIndex(a => a.id === currentArtworkId);
+            
+            if (index !== -1) {
+                const artwork = artworks[index];
+                
+                if (artwork.userLiked) {
+                    // Unlike
+                    artwork.likes = Math.max(0, artwork.likes - 1);
+                    artwork.userLiked = false;
+                    likeBtn.innerHTML = '<i class="fa fa-heart-o"></i>';
+                } else {
+                    // Like
+                    artwork.likes += 1;
+                    artwork.userLiked = true;
+                    likeBtn.innerHTML = '<i class="fa fa-heart text-red-500"></i>';
+                }
+                
+                likeCount.textContent = artwork.likes;
+                localStorage.setItem('echoframe-artworks', JSON.stringify(artworks));
+                
+                // Update gallery view
+                loadGallery();
+            }
+        }
+
+        // Show Feedback
+        function showFeedback(message) {
+            const feedback = document.createElement('div');
+            feedback.className = 'fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-glass border-glass text-white px-6 py-3 rounded-full z-50 fade-in';
+            feedback.textContent = message;
+            
+            document.body.appendChild(feedback);
+            
+            setTimeout(() => {
+                feedback.classList.remove('fade-in');
+                feedback.classList.add('fade-out');
+                
+                setTimeout(() => {
+                    document.body.removeChild(feedback);
+                }, 1000);
+            }, 2000);
+        }
+
+        // Setup Event Listeners
+        function setupEventListeners() {
+            // Canvas events
+            mainCanvas.addEventListener('mousedown', startDrawing);
+            mainCanvas.addEventListener('mousemove', draw);
+            mainCanvas.addEventListener('mouseup', stopDrawing);
+            mainCanvas.addEventListener('mouseout', stopDrawing);
+            
+            // Touch events
+            mainCanvas.addEventListener('touchstart', startDrawing);
+            mainCanvas.addEventListener('touchmove', draw);
+            mainCanvas.addEventListener('touchend', stopDrawing);
+            
+            // Emotion buttons
+            emotionBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const emotion = btn.dataset.emotion;
+                    updateCanvasForEmotion(emotion);
+                });
+            });
+            
+            // Toolbar buttons
+            clearBtn.addEventListener('click', clearCanvas);
+            saveBtn.addEventListener('click', saveArtwork);
+            galleryBtn.addEventListener('click', () => {
+                galleryModal.classList.remove('hidden');
+                loadGallery();
+            });
+            
+            // Gallery modal
+            closeGalleryBtn.addEventListener('click', () => {
+                galleryModal.classList.add('hidden');
+            });
+            
+            // Artwork modal
+            closeArtworkBtn.addEventListener('click', () => {
+                artworkModal.classList.add('hidden');
+            });
+            
+            likeBtn.addEventListener('click', likeArtwork);
+            
+            // Close modals when clicking outside
+            galleryModal.addEventListener('click', (e) => {
+                if (e.target === galleryModal) {
+                    galleryModal.classList.add('hidden');
+                }
+            });
+            
+            artworkModal.addEventListener('click', (e) => {
+                if (e.target === artworkModal) {
+                    artworkModal.classList.add('hidden');
+                }
+            });
+        }
+
+        // Initialize Service Worker for PWA
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('service-worker.js')
+                    .then(registration => {
+                        console.log('ServiceWorker registration successful');
+                    })
+                    .catch(error => {
+                        console.log('ServiceWorker registration failed');
+                    });
+            });
+        }
+
+        // Start the app
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
 </body>
 </html>
